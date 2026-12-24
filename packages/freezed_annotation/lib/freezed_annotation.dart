@@ -293,6 +293,9 @@ class Freezed {
   ///   print(Union.second().toJson()); // { 'type': 'second' }
   /// }
   /// ```
+  ///
+  /// If a class has a single constructor, `toJson` only includes the key if
+  /// either [unionKey] or [FreezedUnionValue] is specified on that class.
   @JsonKey(defaultValue: 'runtimeType')
   final String? unionKey;
 

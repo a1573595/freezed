@@ -28,12 +28,25 @@ class Concrete {
   final Library globalData;
   final CopyWith? copyWith;
 
-  late final bool _hasUnionKeyProperty =
-      (data.options.toJson || data.options.fromJson) &&
-      data.constructors.length > 1 &&
-      constructor.properties.every(
-        (e) => e.name != data.options.annotation.unionKey,
-      );
+  late final bool _hasUnionKeyProperty = data.constructors.length > 1
+      ? (data.options.toJson || data.options.fromJson) &&
+            constructor.properties.every(
+              (e) => e.name != data.options.annotation.unionKey,
+            )
+      : constructor.hasExplicitUnionKey;
+
+  // Unions with multiple constructors expect users to escape the value, but
+  // unescaped values used to compile when there is a single constructor.
+  late final String _unionValue = data.constructors.length > 1
+      ? constructor.unionValue
+      : constructor.unionValue
+            .replaceAllMapped(
+              RegExp(
+                r"\\(?:[^ux]|x[\da-fA-F]{2}|u[\da-fA-F]{4}|u\{[\da-fA-F]{1,6}\})|[\\'$]",
+              ),
+              (match) => match[0]!.length == 1 ? '\\${match[0]}' : match[0]!,
+            )
+            .replaceAll('\n', r'\n');
 
   @override
   String toString() {
@@ -147,8 +160,7 @@ ${copyWith?.concreteImpl(constructor.parameters) ?? ''}
                   e.type.isDartCoreSet,
             )
             .map((e) => '_${e.name} = ${e.name}'),
-      if (_hasUnionKeyProperty)
-        "\$type = \$type ?? '${constructor.unionValue}'",
+      if (_hasUnionKeyProperty) "\$type = \$type ?? '$_unionValue'",
       if (superConstructor.isNotEmpty) superConstructor,
     ];
 

@@ -844,6 +844,11 @@ which would update the previous json to:
 ]
 ```
 
+> **Note**:
+> If a class has a single constructor, `toJson` only includes the key if the class specifies
+> either `@Freezed(unionKey: ...)` or `@FreezedUnionValue`. A `union_key` inside `build.yaml` is not enough.
+> The key is not added if the class already has a field for it.
+
 If you want to customize key and value for all the classes, you can specify it inside your
 `build.yaml` file, for example:
 

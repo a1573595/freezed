@@ -35,6 +35,13 @@ extension on Element {
       inPackage: 'json_annotation',
     ).hasAnnotationOf(this, throwOnUnresolved: false);
   }
+
+  DartObject? get jsonKey {
+    return const TypeChecker.typeNamed(
+      JsonKey,
+      inPackage: 'json_annotation',
+    ).firstAnnotationOf(this, throwOnUnresolved: false);
+  }
 }
 
 extension on ConstructorElement {
@@ -43,11 +50,75 @@ extension on ConstructorElement {
     return constructorName == fallbackConstructorName;
   }
 
-  String unionValue(FreezedUnionCase? unionCase) {
-    final annotation = const TypeChecker.typeNamed(
+  DartObject? get unionValueAnnotation {
+    return const TypeChecker.typeNamed(
       FreezedUnionValue,
       inPackage: 'freezed_annotation',
     ).firstAnnotationOf(this, throwOnUnresolved: false);
+  }
+
+  /// Whether adding a `$type` field serialized using the union key could clash
+  /// with an existing member.
+  ///
+  /// This errs on the side of reporting a conflict, as json_serializable may be
+  /// configured in ways that are not visible here (such as `field_rename`).
+  bool mayConflictWithUnionKey(ClassConfig configs) {
+    final elements = [
+      for (final type in [...withTypes, enclosingElement.thisType])
+        for (final e in [type, ...type.allSupertypes])
+          if (!e.isDartCoreObject) e.element,
+    ];
+    final fields = elements.expand((e) => e.fields).where((e) => !e.isStatic);
+    final parameterNames = {for (final p in formalParameters) p.name};
+
+    bool mayUseUnionKey(String name, DartObject? jsonKey) {
+      final key = jsonKey?.getField('name')?.toStringValue();
+      final keys = key != null
+          ? [key]
+          : [
+              name,
+              name.kebabCase,
+              name.snakeCase,
+              name.pascalCase,
+              name.screamingSnake,
+            ];
+      return keys.any((e) => e.escaped == configs.annotation.unionKey);
+    }
+
+    return parameterNames.contains(r'$type') ||
+        fields.any((e) => e.name == r'$type') ||
+        elements.any((e) => e.getMethod(r'$type')?.isStatic == false) ||
+        formalParameters.any((e) => mayUseUnionKey(e.name!, e.jsonKey)) ||
+        fields.any((e) {
+          final jsonKey = e.jsonKey ?? e.getter?.jsonKey;
+          final mayBeSerialized = jsonKey == null
+              ? !configs.fromJson || e.setter != null
+              : parameterNames.contains(e.name) ||
+                    jsonKey.getField('includeToJson')?.toBoolValue() != false;
+          return mayBeSerialized && mayUseUnionKey(e.name!, jsonKey);
+        });
+  }
+
+  Iterable<InterfaceType> get withTypes sync* {
+    for (final annotation in metadata.annotations) {
+      if (!annotation.isWith) continue;
+      final object = annotation.computeConstantValue()!;
+
+      final name = object.getField('stringType')?.toStringValue();
+      if (name == null) {
+        yield* (object.type! as InterfaceType).typeArguments
+            .whereType<InterfaceType>();
+      } else {
+        final element = library.firstFragment.scope
+            .lookup(name.split('<').first.trim())
+            .getter;
+        if (element is InterfaceElement) yield element.thisType;
+      }
+    }
+  }
+
+  String unionValue(FreezedUnionCase? unionCase) {
+    final annotation = unionValueAnnotation;
     if (annotation != null) {
       return annotation.getField('value')!.toStringValue()!;
     }
@@ -163,6 +234,7 @@ class ConstructorDetails {
   ConstructorDetails({
     required this.name,
     required this.unionValue,
+    required this.hasExplicitUnionKey,
     required this.isConst,
     required this.redirectedName,
     required this.parameters,
@@ -327,6 +399,12 @@ When specifying fields in non-factory constructor then specifying factory constr
           unionValue: constructor.constructorElement.unionValue(
             configs.annotation.unionValueCase,
           ),
+          hasExplicitUnionKey:
+              configs.toJson &&
+              (configs.hasExplicitUnionKey ||
+                  constructor.constructorElement.unionValueAnnotation !=
+                      null) &&
+              !constructor.constructorElement.mayConflictWithUnionKey(configs),
           isConst: constructor.constKeyword != null,
           fullName: constructor.constructorFullName,
           escapedName: constructor.constructorEscapedName,
@@ -386,6 +464,10 @@ When specifying fields in non-factory constructor then specifying factory constr
 
   final String name;
   final String unionValue;
+
+  /// Whether `toJson` should include the union key even if this is the only
+  /// constructor.
+  final bool hasExplicitUnionKey;
   final bool isConst;
   final String redirectedName;
   final ParametersTemplate parameters;
@@ -1278,6 +1360,7 @@ class ClassConfig {
     required this.when,
     required this.asUnmodifiableCollections,
     required this.genericArgumentFactories,
+    required this.hasExplicitUnionKey,
     required this.annotation,
   });
 
@@ -1319,6 +1402,8 @@ class ClassConfig {
       asUnmodifiableCollections:
           resolvedAnnotation.makeCollectionsUnmodifiable!,
       genericArgumentFactories: resolvedAnnotation.genericArgumentFactories,
+      hasExplicitUnionKey:
+          annotation.getField('unionKey')?.toStringValue() != null,
       annotation: resolvedAnnotation,
     );
   }
@@ -1372,8 +1457,7 @@ class ClassConfig {
             decode: (obj) => obj.toStringValue(),
             orElse: () => globalConfigs.unionKey,
           )
-          ?.replaceAll("'", r"\'")
-          .replaceAll(r'$', r'\$'),
+          ?.escaped,
       unionValueCase: annotation.decodeField(
         'unionValueCase',
         decode: (obj) {
@@ -1440,6 +1524,9 @@ class ClassConfig {
   final WhenConfig when;
   final bool asUnmodifiableCollections;
   final bool genericArgumentFactories;
+
+  /// Whether the class itself specifies `unionKey`, as opposed to `build.yaml`.
+  final bool hasExplicitUnionKey;
   final Freezed annotation;
 }
 

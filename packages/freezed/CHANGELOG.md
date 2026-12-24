@@ -1,3 +1,8 @@
+## Unreleased minor
+
+- `toJson` now includes the union key of classes with a single constructor, if they specify `@Freezed(unionKey: ...)` or `@FreezedUnionValue`.
+  This adds a field to the JSON output of such classes. `fromJson` still accepts JSON without it. To keep the previous output, remove both annotations.
+
 ## 4.0.3 - 2026-10-17
 
 - Support build 5.0.0

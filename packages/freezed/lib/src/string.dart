@@ -13,6 +13,8 @@ extension StringX on String {
     return this[0].toUpperCase() + substring(1);
   }
 
+  String get escaped => replaceAll("'", r"\'").replaceAll(r'$', r'\$');
+
   String _fixCase(String separator) => replaceAllMapped(_upperCase, (match) {
     var lower = match.group(0)!.toLowerCase();
 
