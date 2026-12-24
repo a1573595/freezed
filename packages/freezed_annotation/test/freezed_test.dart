@@ -151,6 +151,17 @@ void main() {
       expect(defaultValue.unionValueCase, isNull);
       expect(defaultValue.when, isNull);
       expect(defaultValue.makeCollectionsUnmodifiable, isTrue);
+      expect(defaultValue.genericArgumentFactories, isNull);
+    });
+
+    test('.fromJson({generic_argument_factories: x})', () {
+      for (final value in [true, false]) {
+        expect(
+          Freezed.fromJson({'generic_argument_factories': value})
+              .genericArgumentFactories,
+          value,
+        );
+      }
     });
 
     test('.fromJson({map: x})', () {

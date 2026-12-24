@@ -1318,7 +1318,9 @@ class ClassConfig {
       toJson: resolvedAnnotation.toJson ?? needsJsonSerializable,
       asUnmodifiableCollections:
           resolvedAnnotation.makeCollectionsUnmodifiable!,
-      genericArgumentFactories: resolvedAnnotation.genericArgumentFactories,
+      genericArgumentFactories:
+          (resolvedAnnotation.genericArgumentFactories ?? false) &&
+          declaration.declaredFragment!.element.typeParameters.isNotEmpty,
       annotation: resolvedAnnotation,
     );
   }
@@ -1358,7 +1360,7 @@ class ClassConfig {
       ),
       genericArgumentFactories: annotation.decodeField(
         'genericArgumentFactories',
-        decode: (obj) => obj.toBoolValue()!,
+        decode: (obj) => obj.toBoolValue(),
         orElse: () => globalConfigs.genericArgumentFactories,
       ),
       toStringOverride: annotation.decodeField(

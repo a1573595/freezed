@@ -1,3 +1,8 @@
+## Unreleased major
+
+- **Breaking** `Freezed.genericArgumentFactories` is now nullable. `null` means that it is not specified, so that the value from `build.yaml` is used.
+  This only affects code that reads the field, such as custom generators. Usages of `@Freezed(...)` do not need to change.
+
 ## 3.1.0 - 2025-07-02
 
 Added `when`/`map` back

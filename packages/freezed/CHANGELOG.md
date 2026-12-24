@@ -1,3 +1,9 @@
+## Unreleased minor
+
+- Fixed `generic_argument_factories: true` in `build.yaml` being ignored. This requires the matching version of `freezed_annotation`.
+  If a project already sets it, the `fromJson` and `toJson` of its generic classes now take one conversion function per type parameter. As such, `jsonEncode(value)` no longer works directly on those classes.
+  Use `@Freezed(genericArgumentFactories: false)` to opt out for a class.
+
 ## 4.0.3 - 2026-10-17
 
 - Support build 5.0.0
