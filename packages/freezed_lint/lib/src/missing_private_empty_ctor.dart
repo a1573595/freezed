@@ -5,6 +5,7 @@ import 'package:analyzer/analysis_rule/rule_context.dart';
 import 'package:analyzer/analysis_rule/rule_visitor_registry.dart';
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
+import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/error/error.dart';
 import 'package:analyzer_plugin/utilities/change_builder/change_builder_core.dart';
 import 'package:analyzer_plugin/utilities/fixes/fixes.dart';
@@ -61,11 +62,36 @@ class _Visitor extends SimpleAstVisitor<void> {
     ].where((accessor) => !accessor.isStatic);
     if (methods.isEmpty && fields.isEmpty && accessors.isEmpty) return;
 
-    final ctors = element.constructors.where(
+    final body = node.body;
+    if (body is! BlockClassBody) return;
+
+    // The element of a redirected constructor is null until code generation.
+    final redirectingFactories = body.members
+        .whereType<ConstructorDeclaration>()
+        .where((ctor) => ctor.redirectedConstructor != null);
+    if (redirectingFactories.isEmpty) return;
+
+    // Freezed forwards factory parameters to `_()` by name.
+    bool isForwarded(FormalParameterElement param) {
+      if (param.isOptionalNamed) return true;
+      if (param is FieldFormalParameterElement && param.privateName != null) {
+        return false;
+      }
+      return redirectingFactories.every(
+        (factory) => factory.parameters.parameters.any(
+          (e) =>
+              e.name?.lexeme == param.name && (param.isNamed || e.isPositional),
+        ),
+      );
+    }
+
+    final hasPrivateCtor = element.constructors.any(
       (ctor) =>
-          ctor.isPrivate && ctor.formalParameters.isEmpty && ctor.name == '_',
+          ctor.name == '_' &&
+          (ctor.formalParameters.isEmpty ||
+              !ctor.isFactory && ctor.formalParameters.every(isForwarded)),
     );
-    if (ctors.isNotEmpty) return;
+    if (hasPrivateCtor) return;
 
     final constToken = element.constToken() ?? '';
     final name = '$constToken${element.displayName}._();';
@@ -100,6 +126,7 @@ class AddPrivateEmptyCtorFix extends ResolvedCorrectionProducer {
     final element = classNode?.declaredFragment?.element;
     final body = classNode?.body;
     if (element == null || body is! BlockClassBody) return;
+    if (element.constructors.any((ctor) => ctor.name == '_')) return;
 
     final constToken = element.constToken() ?? '';
     _ctor = '$constToken${element.displayName}._();';

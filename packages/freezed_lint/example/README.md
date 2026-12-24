@@ -8,7 +8,8 @@ code generation in `build.yaml` and use fake generated code instead.
 
 - Every expected lint is marked with an `// ignore: freezed_lint/<lint>`
   comment. `dart analyze --fatal-infos` fails if a lint is reported
-  without being ignored.
+  without being ignored, and `dart test` fails if an ignored lint is no
+  longer reported.
 - Quick-fixes are tested with snapshot testing: `dart test` applies each fix
   and compares the result with the `*.fix.dart` goldens.
   To update the goldens, run:

@@ -91,6 +91,30 @@ Future<void> main() async {
               ..sort();
       });
 
+      test('diagnostics match the ignore comments', () {
+        final expected = {
+          for (final match in RegExp(
+            r'// ignore: (.*)',
+          ).allMatches(unit.content))
+            for (final code in match[1]!.split(',').map((e) => e.trim()))
+              if (code.startsWith('freezed_lint/'))
+                (unit.lineInfo.getLocation(match.start).lineNumber + 1, code),
+        };
+        final diagnostics = _runRules(
+          unit: unit,
+          library: library,
+          rules: registry.rules,
+        );
+
+        expect({
+          for (final e in diagnostics)
+            (
+              unit.lineInfo.getLocation(e.offset).lineNumber,
+              'freezed_lint/${e.diagnosticCode.lowerCaseName}',
+            ),
+        }, expected);
+      });
+
       for (final fix in registry.fixes) {
         final producerId = fix
             .generator(context: StubCorrectionProducerContext.instance)

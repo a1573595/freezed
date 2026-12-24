@@ -1,3 +1,9 @@
+## Unreleased patch
+
+- Fixed `freezed_missing_private_empty_constructor` false positives on `MyClass._()` constructors
+  with parameters, and on classes without a redirecting factory constructor.
+- The "Add private constructor" quick-fix is no longer offered when the class already has a `MyClass._` constructor.
+
 ## 0.1.0 - 2026-10-17
 
 - **Breaking**: Migrated from `custom_lint` to `analysis_server_plugin`.
