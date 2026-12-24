@@ -1,3 +1,7 @@
+## Unreleased patch
+
+- Fixed invalid generated code when `@Default` is stored in a constant (`@myDefault`), imported with a prefix (`@freezed.Default(...)`) or aliased.
+
 ## 4.0.3 - 2026-10-17
 
 - Support build 5.0.0

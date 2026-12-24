@@ -5,6 +5,7 @@ import 'package:collection/collection.dart';
 import 'package:freezed/src/freezed_generator.dart';
 import 'package:freezed/src/models.dart';
 import 'package:freezed/src/templates/properties.dart';
+import 'package:freezed/src/tools/default_constant.dart';
 import 'package:freezed/src/tools/type.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:source_gen/source_gen.dart';
@@ -559,8 +560,15 @@ extension DefaultValue on FormalParameterElement {
     for (final meta in metadata.annotations) {
       final obj = meta.computeConstantValue()!;
       if (matcher.isExactlyType(obj.type!)) {
+        if (meta.element case PropertyAccessorElement(:final variable)) {
+          return defaultConstantSource(variable, this);
+        }
+
         final source = meta.toSource();
-        final res = source.substring('@Default('.length, source.length - 1);
+        final res = source.substring(
+          source.indexOf('(') + 1,
+          source.length - 1,
+        );
 
         var needsConstModifier =
             !baseElement.type.isDartCoreString &&

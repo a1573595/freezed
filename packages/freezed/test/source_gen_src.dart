@@ -3,6 +3,8 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 // ignore: import_of_legacy_library_into_null_safe
 import 'package:source_gen_test/annotations.dart';
 
+import 'source_gen_src_constants.dart';
+
 @ShouldThrow('''
 The class RequiredCloneable requested a copyWith implementation, yet the parameter `notCloneable` is not cloneable.
 
@@ -124,6 +126,57 @@ abstract class DefaultOnRequiredPositional {
 
 class _DefaultOnRequiredPositional implements DefaultOnRequiredPositional {
   _DefaultOnRequiredPositional(int a);
+}
+
+@ShouldThrow(
+  'The default value `defaultPrivate` uses `_private`, which cannot be referenced from this library. Make sure that it is public, imported, not generated and not hidden by another declaration.',
+)
+@freezed
+abstract class PrivateDefault {
+  factory PrivateDefault({@defaultPrivate Object value}) = _PrivateDefault;
+}
+
+class _PrivateDefault implements PrivateDefault {
+  _PrivateDefault({Object? value});
+}
+
+@ShouldThrow(
+  'The default value `size` uses `_size`, which cannot be referenced from this library. Make sure that it is public, imported, not generated and not hidden by another declaration.',
+)
+@freezed
+abstract class PrivateStaticDefault {
+  factory PrivateStaticDefault({@PrivateDefaults.size Object value}) =
+      _PrivateStaticDefault;
+}
+
+class _PrivateStaticDefault implements PrivateStaticDefault {
+  _PrivateStaticDefault({Object? value});
+}
+
+@ShouldThrow(
+  'The default value `defaultPrivateConstructor` uses `_`, which cannot be referenced from this library. Make sure that it is public, imported, not generated and not hidden by another declaration.',
+)
+@freezed
+abstract class PrivateConstructorDefault {
+  factory PrivateConstructorDefault({@defaultPrivateConstructor Object value}) =
+      _PrivateConstructorDefault;
+}
+
+class _PrivateConstructorDefault implements PrivateConstructorDefault {
+  _PrivateConstructorDefault({Object? value});
+}
+
+@ShouldThrow(
+  'The default value `defaultNotImported` uses `pi`, which cannot be referenced from this library. Make sure that it is public, imported, not generated and not hidden by another declaration.',
+)
+@freezed
+abstract class NotImportedDefault {
+  factory NotImportedDefault({@defaultNotImported Object value}) =
+      _NotImportedDefault;
+}
+
+class _NotImportedDefault implements NotImportedDefault {
+  _NotImportedDefault({Object? value});
 }
 
 @ShouldThrow('Fallback union was specified but no fallback constructor exists.')
