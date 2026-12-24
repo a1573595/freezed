@@ -1,3 +1,7 @@
+## Unreleased patch
+
+- Warn when the code for `fromJson` is not generated because an import hides `JsonSerializable` using `show`/`hide`.
+
 ## 4.0.3 - 2026-10-17
 
 - Support build 5.0.0

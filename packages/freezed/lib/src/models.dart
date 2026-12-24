@@ -3,11 +3,13 @@
 // Then run the generator for _internal, and copy the generated sources here.
 
 import 'package:analyzer/dart/ast/ast.dart';
+import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:analyzer/dart/constant/value.dart';
 import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/nullability_suffix.dart';
 import 'package:analyzer/dart/element/type.dart';
 import 'package:analyzer_buffer/analyzer_buffer.dart';
+import 'package:build/build.dart' show log;
 import 'package:collection/collection.dart';
 import 'package:freezed/src/ast.dart';
 import 'package:freezed/src/freezed_generator.dart';
@@ -726,6 +728,27 @@ To fix, either:
                 .toList(),
           );
 
+    final missingFromJson = _missingFromJson(
+      declaration,
+      configs,
+      constructors,
+    );
+    if (missingFromJson != null) {
+      final className = declaration.namePart.typeName.lexeme;
+      log.warning(
+        spanForElement(declaration.declaredFragment!.element).message('''
+`$missingFromJson` was not generated for `$className`, because Freezed could not find `JsonSerializable` in the imports.
+
+To fix, change how freezed_annotation is imported:
+- Import 'package:freezed_annotation/freezed_annotation.dart' without `show`, `hide` or `as`.
+- If another file exports it, that export must not use `show` or `hide` either.
+- If this causes a name conflict, hide the name in the other import instead, or give that import a prefix.
+
+If another generator creates `$missingFromJson`, use `@Freezed(fromJson: false)` to remove this warning.
+'''),
+      );
+    }
+
     return Class(
       node: declaration,
       name: declaration.namePart.typeName.lexeme,
@@ -753,6 +776,45 @@ To fix, either:
         declaration.declaredFragment!.element.typeParameters,
       ),
     );
+  }
+
+  /// The function called by `fromJson` that nothing generates, because
+  /// [Library.hasJson] is false.
+  static String? _missingFromJson(
+    ClassDeclaration declaration,
+    ClassConfig configs,
+    List<ConstructorDetails> constructors,
+  ) {
+    if (constructors.isEmpty ||
+        configs.fromJson ||
+        configs.annotation.fromJson != null) {
+      return null;
+    }
+
+    final body = declaration.fromJsonFactory?.body;
+    if (body is! ExpressionFunctionBody) return null;
+
+    String functionName(String className) => '_\$${className.public}FromJson';
+
+    final generatedIfJson = {
+      functionName(declaration.namePart.typeName.lexeme),
+      for (final constructor in constructors)
+        functionName(constructor.redirectedName),
+    };
+    // `JsonSerializable` can still be applied through a constant.
+    final generatedAnyway = {
+      for (final constructor in constructors)
+        if (constructor.hasJsonSerializable)
+          functionName(constructor.redirectedName),
+      for (final clazz in declaration.declaredFragment!.element.library.classes)
+        if (clazz.hasJsonSerializable) functionName(clazz.name!),
+    };
+
+    final finder = _UnresolvedIdentifierFinder(
+      generatedIfJson.difference(generatedAnyway),
+    );
+    body.accept(finder);
+    return finder.result;
   }
 
   static Iterable<Class> parseAll(
@@ -1586,17 +1648,26 @@ extension ClassDeclarationX on ClassDeclaration {
     }
   }
 
+  ConstructorDeclaration? get fromJsonFactory {
+    return constructors.firstWhereOrNull(
+      (e) => e.factoryKeyword != null && e.name?.lexeme == 'fromJson',
+    );
+  }
+
   bool needsJsonSerializable(Library library) {
-    if (!library.hasJson) return false;
+    return library.hasJson && fromJsonFactory?.body is ExpressionFunctionBody;
+  }
+}
 
-    for (final constructor in constructors) {
-      if (constructor.factoryKeyword != null &&
-          constructor.name?.lexeme == 'fromJson') {
-        return constructor.body is ExpressionFunctionBody;
-      }
-    }
+class _UnresolvedIdentifierFinder extends RecursiveAstVisitor<void> {
+  _UnresolvedIdentifierFinder(this.names);
 
-    return false;
+  final Set<String> names;
+  String? result;
+
+  @override
+  void visitSimpleIdentifier(SimpleIdentifier node) {
+    if (node.element == null && names.contains(node.name)) result ??= node.name;
   }
 }
 
